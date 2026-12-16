@@ -1,3 +1,5 @@
+import pytest
+
 from tsbk.utils.pbtxt import (
     find_matching_brace,
     parse_pbtxt,
@@ -76,6 +78,17 @@ def test_parse_section_body_quoted_strings():
         "value": {"string_value": "a b"},
     }
 
+    # a comma inside a quoted value and a comma after it
+    assert parse_section_body('{ key: "a, b", value: { string_value: "ok" } }') == {
+        "key": "a, b",
+        "value": {"string_value": "ok"},
+    }
+
+    # an escaped quote does not end the string, so the next field is still parsed
+    result = parse_section_body('{ key: "say \\"hi\\"" value: { string_value: "ok" } }')
+    assert list(result) == ["key", "value"]
+    assert result["value"] == {"string_value": "ok"}
+
     config = parse_pbtxt(
         content='backend: "python"\nparameters: { key: "MODEL_URI" value: { string_value: "runs:/abc/model" } }\n'
         "max_batch_size: 8\n"
@@ -85,6 +98,11 @@ def test_parse_section_body_quoted_strings():
         "parameters": {"key": "MODEL_URI", "value": {"string_value": "runs:/abc/model"}},
         "max_batch_size": 8,
     }
+
+
+def test_parse_section_body_unclosed_quote():
+    with pytest.raises(ValueError, match="no closing quote"):
+        parse_section_body('{ key: "abc value: 1 }')
 
 
 def test_parse_section():
